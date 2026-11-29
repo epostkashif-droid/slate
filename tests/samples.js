@@ -57,6 +57,9 @@
       x: { kind: 'txn', dir: 'debit', amount: 450, category: 'Shopping' } },
     { a: 'AX-AXISBK-S', b: 'Your EMI of INR 8,450.00 for Axis Bank Loan A/c XX9911 will be debited on 05-12-26. Please maintain sufficient balance.',
       x: { kind: 'reminder', rkind: 'upcoming_debit', amount: 8450, hasDue: true } },
+    // ---- HDFC ----
+    { a: 'VM-HDFCBK', b: 'Sent Rs.600.00\nFrom HDFC Bank A/C *1234\nTo ZOMATO\nOn 12/11/26\nRef 431234567890\nNot You?\nCall 18002586161/SMS BLOCK UPI to 7308080808',
+      x: { kind: 'txn', dir: 'debit', amount: 600, bank: 'HDFC', acctType: 'savings', last4: '1234', merchant: 'Zomato', category: 'Food & Dining', mode: 'UPI' } },
     // ---- non-financial ----
     { a: 'VK-SWIGGY', b: 'Your order is on the way! Get 50% off up to Rs 100 on your next order.', x: { kind: 'ignore' } },
     { a: 'JM-JIOINF', b: 'Recharge of Rs 299 is due on 15-Nov-26 for Jio number 98XXXXXX01.', x: { kind: 'ignore' } }

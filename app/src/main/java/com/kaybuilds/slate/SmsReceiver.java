@@ -53,11 +53,45 @@ public class SmsReceiver extends BroadcastReceiver {
             StringBuilder sb = new StringBuilder();
             for (SmsMessage m : parts) { if (m != null && m.getDisplayMessageBody() != null) sb.append(m.getDisplayMessageBody()); }
             double amt = spendAmount(parts[0].getDisplayOriginatingAddress(), sb.toString());
-            if (amt <= 0) return;
+            if (amt > 0) onSpend(ctx, sb.toString(), amt, "sms");
+        } catch (Throwable ignored) { }
+    }
+
+    /** True if this payment was already announced by another source in the last 20 minutes (the SMS, the UPI app and the
+     *  bank email often all report the same payment). Each source can match a payment once, so two real ₹20 teas stay two. */
+    static boolean seenRecently(SharedPreferences p, double amt, String src) {
+        synchronized (LOCK) {
+            long now = System.currentTimeMillis();
+            StringBuilder keep = new StringBuilder();
+            boolean seen = false;
+            for (String e : p.getString("recent", "").split(";")) {
+                String[] f = e.split("@");                     // amount @ time @ sources,separated,by,commas
+                if (f.length != 3) continue;
+                try {
+                    if (now - Long.parseLong(f[1]) > 20 * 60000L) continue;
+                    if (!seen && Math.abs(Double.parseDouble(f[0]) - amt) < 0.01 && !("," + f[2] + ",").contains("," + src + ",")) {
+                        seen = true; e = f[0] + "@" + f[1] + "@" + f[2] + "," + src;
+                    }
+                    keep.append(e).append(';');
+                } catch (Exception ignored) { }
+            }
+            if (!seen) keep.append(amt).append('@').append(now).append('@').append(src).append(';');
+            p.edit().putString("recent", keep.toString()).apply();
+            return seen;
+        }
+    }
+
+    /** A spend was reported (by SMS or by a payment app): update today's figure and show the notification. */
+    static void onSpend(Context ctx, String raw, double amt, String src) {
+        try {
+            SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            if (!p.getBoolean("notify", false)) return;
+            StringBuilder sb = new StringBuilder(raw);
             // Accounts the person removed as "not mine": no prompt for their messages.
             for (String d : p.getString("mute", "").split("\n")) {
-                if (d.length() >= 3 && Pattern.compile("(?:[xX*]|\\.\\.|\\s)" + Pattern.quote(d) + "\\b").matcher(sb).find()) return;
+                if (d.length() >= 3 && Pattern.compile("(?:[xX*•]|\\.\\.|\\s)" + Pattern.quote(d) + "\\b").matcher(sb).find()) return;
             }
+            if (seenRecently(p, amt, src)) return;
 
             Calendar c = Calendar.getInstance();
             String month = String.format(Locale.ROOT, "%04d-%02d", c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1);
@@ -90,7 +124,7 @@ public class SmsReceiver extends BroadcastReceiver {
             if (fixedName != null) p.edit().putFloat("reserve", reserve).putString("fixed", rest.toString()).apply();
 
             float budget = p.getFloat("budget", 0);
-            String title = "₹" + money(amt) + (fixedName != null ? " paid · " + fixedName + " ✓" : " spent");
+            String title = "₹" + money(amt) + (fixedName != null ? " paid · " + fixedName : " spent");
             String text = "₹" + money(spentToday) + " today" + versus(spentToday, yday, "yesterday") + versus(spentToday, wkAvg, "last week");
             if (budget > 0) {
                 double leftMonth = budget - reserve - spentMonth;
@@ -109,7 +143,7 @@ public class SmsReceiver extends BroadcastReceiver {
             PendingIntent pi = PendingIntent.getActivity(ctx, id, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             Notification.Builder nb = new Notification.Builder(ctx, CHANNEL)
                     .setSmallIcon(icon(ctx))
-                    .setContentTitle(known ? title : title + ". What was it?")
+                    .setContentTitle(known ? title : title + " · what was it?")
                     .setContentText(text)
                     .setStyle(new Notification.BigTextStyle().bigText(known ? text : text + "\n" + body.replaceAll("\\s+", " ").trim()))
                     .setContentIntent(pi).setAutoCancel(true).setShowWhen(true);

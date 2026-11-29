@@ -145,6 +145,8 @@
       }
     }
     var flat = body.replace(/\s+/g, ' ');
+    if ((m = /\b(?:to|by)\s+VPA\s+\S+@\S+\s+([A-Za-z][A-Za-z0-9 .&'-]{1,40}?)(?=\s+on\b|\.\s|\.$|$)/i.exec(flat))) return cleanMerchant(m[1]);   // HDFC email
+    if ((m = /\b(?:To|At)\s+([A-Za-z0-9][A-Za-z0-9 .&'*@_\/-]{1,40}?)\s+On\s+\d/.exec(flat))) return cleanMerchant(m[1]);                  // HDFC "Sent Rs.. To X On dd/mm"
     if ((m = /UPI\/P2[AM]\/\d+\/([^\/\n]+)/i.exec(body))) return cleanMerchant(m[1]);
     if ((m = /;\s*([^;.]{2,45}?)\s+credited\b/i.exec(flat))) return cleanMerchant(m[1]);              // ICICI UPI debit
     if ((m = /\bInfo[:\s-]*([A-Za-z0-9*\/ ._&-]{2,45}?)(?=\.\s|\.$|\s+Avl|\s+Avail|\s+The |$)/.exec(flat))) return cleanMerchant(m[1]);
@@ -386,8 +388,64 @@
     return '';
   }
 
+  // ---------- notifications from UPI apps, bank apps and email (for spends a bank no longer texts about) ----------
+  var APPS = {
+    'com.google.android.apps.nbu.paisa.user': ['GPay', 'upi'], 'com.phonepe.app': ['PhonePe', 'upi'], 'net.one97.paytm': ['Paytm', 'upi'],
+    'in.org.npci.upiapp': ['BHIM', 'upi'], 'in.amazon.mShop.android.shopping': ['Amazon Pay', 'upi'], 'com.dreamplug.androidapp': ['CRED', 'upi'],
+    'com.mobikwik_new': ['MobiKwik', 'upi'], 'money.super.payments': ['super.money', 'upi'], 'com.naviapp': ['Navi', 'upi'], 'com.whatsapp': ['WhatsApp Pay', 'upi'],
+    'com.snapwork.hdfc': ['HDFC', 'bank'], 'com.hdfcbank.payzapp': ['PayZapp', 'upi'], 'com.enstage.wibmo.hdfc': ['PayZapp', 'upi'], 'com.csam.icici.bank.imobile': ['ICICI', 'bank'],
+    'com.axis.mobile': ['Axis', 'bank'], 'com.sbi.lotusintouch': ['SBI', 'bank'], 'com.msf.kbank.mobile': ['Kotak', 'bank'], 'com.idfcfirstbank.optimus': ['IDFC First', 'bank'],
+    'com.google.android.gm': ['Email', 'mail'], 'com.microsoft.office.outlook': ['Email', 'mail'], 'com.yahoo.mobile.client.android.mail': ['Email', 'mail']
+  };
+  var RN = '(?:₹|rs\\.?|inr)\\s*([\\d,]+(?:\\.\\d{1,2})?)';
+  var UPI_OUT = [
+    new RegExp('(?:you\\s+)?(?:paid|sent)\\s+' + RN + '\\s+(?:to|for)\\s+(.{2,40}?)(?:\\s+(?:using|via|from|on|successfully)\\b|[.,|]|$)', 'i'),
+    new RegExp(RN + '\\s+(?:paid|sent)\\s+(?:successfully\\s+)?(?:to|for)\\s+(.{2,40}?)(?:\\s+(?:using|via|from|on)\\b|[.,|]|$)', 'i'),
+    new RegExp('payment\\s+of\\s+' + RN + '\\s+(?:to\\s+(.{2,40}?)\\s+)?(?:is\\s+|was\\s+)?successful', 'i'),
+    new RegExp('(?:paid|payment successful)[^0-9₹]{0,20}' + RN + '()', 'i')
+  ];
+  var UPI_IN = [
+    new RegExp('(?:received|got)\\s+' + RN + '\\s+from\\s+(.{2,40}?)(?:\\s+(?:in|on|via|to)\\b|[.,|]|$)', 'i'),
+    new RegExp(RN + '\\s+received\\s+from\\s+(.{2,40}?)(?:\\s+(?:in|on|via|to)\\b|[.,|]|$)', 'i'),
+    new RegExp('(.{2,40}?)\\s+(?:sent|paid)\\s+you\\s+' + RN, 'i')
+  ];
+  var RE_NOT_SPEND = /\b(request(ed|ing|s)?|collect|reminder|remind|due|pay now|pay bill|offer|cashback (up to|of up)|scratch card|won|reward|expir\w*|pending|processing|failed|declined|unsuccessful|refund (initiated|in progress)|split|autopay (set|registered)|mandate (created|set)|limit|kyc|otp|bill (generated|is ready)|statement)\b/i;
+  function appOf(pkg) { return APPS[pkg] || null; }
+
+  /** n: {id, pkg, t: title, b: text, d: epoch ms}. Returns the same shape as parseSms. */
+  function parseNotif(n, userRules) {
+    var app = appOf(n.pkg); if (!app) return { kind: 'ignore', why: 'app' };
+    var title = String(n.t || ''), text = String(n.b || ''), all = (title + '\n' + text).replace(/[​-‏‪-‮]/g, '');
+    if (app[1] !== 'upi') {
+      // bank apps and bank emails read like a bank SMS: let the SMS parser handle them, signed by the bank
+      var r = parseSms({ id: n.id, a: app[1] === 'mail' ? title.replace(/[^A-Za-z ]/g, ' ') + ' EMAIL' : app[0], b: all, d: n.d }, userRules);
+      if (r.kind === 'txn') { r.txn.id = 'ntf:' + n.id; r.txn.src = app[1] === 'mail' ? 'Email' : app[0] + ' app'; }
+      if (r.kind === 'reminder') return { kind: 'ignore', why: 'reminder' };
+      return r;
+    }
+    var flat = (title + ' | ' + text).replace(/[\u200b-\u200f\u202a-\u202e]/g, '').replace(/\s+/g, ' ').trim();
+    if (!/(₹|rs\.?\s*\d|inr)/i.test(flat) || RE_NOT_SPEND.test(flat)) return { kind: 'ignore', why: 'not a payment' };
+    var dir = null, amount = null, who = '', m, i;
+    for (i = 0; i < UPI_IN.length && !dir; i++) if ((m = UPI_IN[i].exec(flat))) { dir = 'credit'; if (i === 2) { who = m[1]; amount = num(m[2]); } else { amount = num(m[1]); who = m[2]; } }
+    for (i = 0; i < UPI_OUT.length && !dir; i++) if ((m = UPI_OUT[i].exec(flat))) { dir = 'debit'; amount = num(m[1]); who = m[2] || ''; }
+    if (!dir || !(amount > 0)) return { kind: 'ignore', why: 'no match' };
+    who = cleanMerchant(String(who).replace(/^(?:mr|mrs|ms)\.?\s+/i, '').replace(/\s+(?:successfully|now)$/i, ''));
+    if (/^(you|your|the|a|an)$/i.test(who)) who = '';
+    if (!who && dir === 'debit' && (m = /\bto\s+([A-Za-z][A-Za-z0-9 .&'@_-]{1,40}?)(?:\s+(?:using|via|from|on)\b|[.,|]|$)/i.exec(flat))) who = cleanMerchant(m[1]);
+    var acct = { type: 'unknown', last4: '' }, bank = detectBank('', flat), am = /(?:a\/c|account|acct|bank)[^0-9|]{0,24}?(?:[xX*•]+\s*|\.{2,}|\s*[-–]\s*)(\d{4})\b/i.exec(flat);
+    if (bank && am) acct = { type: 'savings', last4: am[1] };
+    var category = categorise(who, flat, dir, 'UPI', acct, userRules);
+    var t = {
+      id: 'ntf:' + n.id, ts: n.d, amount: amount, dir: dir, bank: bank || app[0], acctType: acct.type, last4: acct.last4,
+      acctKey: (bank || app[0]) + '|' + acct.type + '|' + acct.last4, merchant: who, category: category, mode: 'UPI', auto: false,
+      balance: null, sender: app[0], raw: all.trim(), edited: false, note: '', src: app[0]
+    };
+    t.needsReview = category === 'Uncategorised';
+    return { kind: 'txn', txn: t };
+  }
+
   var api = {
-    parseSms: parseSms, parseReceipt: parseReceipt, guessCategory: guessCategory, KNOWN_WORDS: KNOWN_WORDS, categorise: categorise, merchantKey: merchantKey, parseDate: parseDate,
+    parseSms: parseSms, parseNotif: parseNotif, appOf: appOf, APPS: APPS, parseReceipt: parseReceipt, guessCategory: guessCategory, KNOWN_WORDS: KNOWN_WORDS, categorise: categorise, merchantKey: merchantKey, parseDate: parseDate,
     CATEGORIES: CATEGORIES, EXCLUDED: EXCLUDED, cleanMerchant: cleanMerchant
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

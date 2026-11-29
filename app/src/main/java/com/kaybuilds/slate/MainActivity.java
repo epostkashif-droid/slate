@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.NotificationManager;
 import android.content.ClipData;
+import android.content.ComponentName;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
@@ -207,6 +208,40 @@ public class MainActivity extends Activity {
                 i.setType("*/*");
                 try { startActivityForResult(i, REQ_RESTORE); } catch (Exception e) { js("window.onNative('restore', '')"); }
             } });
+        }
+
+        /** Can Slate read payment notifications (GPay, PhonePe, Paytm, bank apps, bank emails)? */
+        @JavascriptInterface
+        public boolean hasNotifAccess() {
+            try {
+                NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                return nm != null && nm.isNotificationListenerAccessGranted(new ComponentName(MainActivity.this, NotifListener.class));
+            } catch (Throwable e) {
+                return false;
+            }
+        }
+
+        /** Opens Android's notification access screen, straight to Slate where the system allows it. */
+        @JavascriptInterface
+        public void openNotifAccess() {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                Intent i;
+                if (Build.VERSION.SDK_INT >= 30) {
+                    i = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS);
+                    i.putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, new ComponentName(MainActivity.this, NotifListener.class).flattenToString());
+                } else i = new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS");
+                try { startActivity(i); } catch (Exception e) {
+                    try { startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); } catch (Exception ignored) { }
+                }
+            } });
+        }
+
+        /** Payment notifications kept since sinceMs: [{id, pkg, t, b, d}]. */
+        @JavascriptInterface
+        public String readNotifs(String sinceMs) {
+            long since = 0;
+            try { since = Long.parseLong(sinceMs); } catch (Exception ignored) { }
+            return NotifListener.since(MainActivity.this, since);
         }
 
         @JavascriptInterface

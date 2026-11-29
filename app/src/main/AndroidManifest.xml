@@ -35,5 +35,15 @@
         <receiver
             android:name=".CatReceiver"
             android:exported="false" />
+        <!-- Payment alerts from UPI apps, bank apps and email, for spends a bank no longer texts about. Off until the person turns it on. -->
+        <service
+            android:name=".NotifListener"
+            android:exported="true"
+            android:label="Slate payment alerts"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

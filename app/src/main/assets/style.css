@@ -33,6 +33,13 @@ html.dk {
   --up: #e0806a; --down: #6cbb92; --red: #e0806a; --red-soft: rgba(224, 128, 106, .12); --amber: #d9a24a;
   --slate: #1c2123; --slate2: #262c2f;
 }
+/* colour moods. Chrome keeps the neutral ramp with a faint tint; the slate, the accent and the category inks carry the colour */
+html.m-sage { --bg: #f3f3ef; --raise: #f8f8f5; --track: #e8e9e3; --accent: #c8775a; --accent-ink: #94492f; --accent-soft: rgba(200, 119, 90, .13); --slate: #2e3a30; --slate2: #38463a; }
+html.dk.m-sage { --bg: #111311; --surface: #1a1c1a; --raise: #212421; --track: #272a27; --accent: #d98c6f; --accent-ink: #e3a088; --accent-soft: rgba(217, 140, 111, .15); --slate: #26302a; --slate2: #303b33; }
+html.m-rose { --bg: #f5f2f2; --raise: #faf7f7; --track: #ece6e7; --accent: #c98a8f; --accent-ink: #92505b; --accent-soft: rgba(201, 138, 143, .15); --slate: #3a2a35; --slate2: #46333f; }
+html.dk.m-rose { --bg: #131112; --surface: #1c191b; --raise: #241f22; --track: #2b2629; --accent: #e3a3a6; --accent-ink: #e8b1b4; --accent-soft: rgba(227, 163, 166, .15); --slate: #33242f; --slate2: #3e2d39; }
+html.m-med { --bg: #f4f3ee; --raise: #f9f8f4; --track: #e8e7e0; --accent: #e07a5f; --accent-ink: #a8452f; --accent-soft: rgba(224, 122, 95, .13); --slate: #1f3a44; --slate2: #284753; }
+html.dk.m-med { --bg: #0f1314; --surface: #181c1e; --raise: #1f2426; --track: #252b2d; --accent: #ec9078; --accent-ink: #f0a28d; --accent-soft: rgba(236, 144, 120, .15); --slate: #1b333c; --slate2: #243f49; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 400 16px/1.5 var(--sans); overscroll-behavior: none; -webkit-font-smoothing: antialiased; }
 button, input, select { font: inherit; color: inherit; }
@@ -404,3 +411,12 @@ body.calm *, body.calm *::before, body.calm *::after { animation: none !importan
 .cmp { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0 8px; font-size: 13px; color: var(--ink2); }
 .cmp span i { font-style: normal; color: var(--mute); } .cmp .up b { color: var(--up); } .cmp .dn b { color: var(--down); } .cmp b { font-weight: 500; }
 .ord .ic.up { transform: rotate(90deg); } .ord .ic.dn { transform: rotate(-90deg); }
+
+/* colour picker: paint chips, a slate swatch with its accent and five category inks */
+.chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.chip2 { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); text-align: left; transition: border-color var(--t-fast), background-color var(--t-fast); }
+.chip2.on { border-color: var(--ink); background: var(--raise); }
+.chip2 .pc { position: relative; height: 40px; border-radius: 6px; }
+.chip2 .pc i { position: absolute; left: 10px; bottom: 10px; width: 24px; height: 3px; border-radius: 2px; }
+.chip2 .pr { display: flex; height: 12px; border-radius: 4px; overflow: hidden; } .chip2 .pr i { flex: 1; }
+.chip2 .pn { font-size: 14px; font-weight: 500; padding: 0 4px; }

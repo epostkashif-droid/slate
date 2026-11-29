@@ -15,6 +15,18 @@
   var CICONS = 'utensils coffee pizza beer cake-slice shopping-basket carrot beef fish car-taxi-front bus train-front plane fuel square-parking car bike shopping-bag shirt footprints gem lightbulb smartphone wifi flame droplet house wrench landmark credit-card book-open graduation-cap pencil baby pill stethoscope glasses scissors dumbbell tv gamepad-2 clapperboard music camera gift party-popper hand-heart moon-star users dog cat sprout briefcase receipt package banknote piggy-bank trending-up tag heart star shapes'.split(' ');
   var GICONS = 'target bike car smartphone laptop headphones watch camera gamepad-2 plane palmtree moon-star house sofa gem shirt footprints graduation-cap book-open baby gift party-popper stethoscope life-buoy piggy-bank sprout dog trophy heart star'.split(' ');
   var SW = ['#c2703d', '#b5523b', '#b34d64', '#9c5a8a', '#7a5fa3', '#5b6aa8', '#4a7fb0', '#3f8c99', '#3d8a74', '#5b8f4e', '#8a9443', '#c09a3a', '#a5793f', '#7d6a58', '#6b7680', '#8f9499'];
+  // colour moods: the chrome stays quiet, the slate, the accent and the category inks change. Same slot order as SW
+  var MOODS = {
+    graphite: { n: 'Graphite', slate: '#1f2426', acc: '#dfac4e', bg: ['#f3f3f2', '#111213'], sw: SW },
+    sage: { n: 'Sage & clay', slate: '#2e3a30', acc: '#d98c6f', bg: ['#f3f3ef', '#111311'],
+      sw: ['#c8775a', '#b5603f', '#c08a80', '#a8798a', '#8a6a86', '#6f7f99', '#7c97a8', '#6f9a92', '#5f8a76', '#8fa58a', '#7a8a55', '#c9a24b', '#b8875a', '#94816f', '#7f8a83', '#a3a29b'] },
+    rose: { n: 'Rose & plum', slate: '#3a2a35', acc: '#e3a3a6', bg: ['#f5f2f2', '#131112'],
+      sw: ['#d0907f', '#c47f86', '#a35d6f', '#7a4e6b', '#9d8fb5', '#7d8bab', '#8eaabb', '#7d9d8f', '#93ab98', '#a3b5a0', '#9a9a6b', '#c9a24b', '#d6a07f', '#9c7b6f', '#a39191', '#9a9499'] },
+    med: { n: 'Mediterranean', slate: '#1f3a44', acc: '#ec9078', bg: ['#f4f3ee', '#0f1314'],
+      sw: ['#e07a5f', '#c9694a', '#b54a4f', '#8c5a7a', '#6a5a9c', '#3d5a80', '#6b8cc0', '#4f8a8b', '#5aa39a', '#8fbfa8', '#7d9152', '#d9b44a', '#d9a441', '#9a7b5c', '#7d8a8c', '#a8a59c'] }
+  };
+  function mood() { return MOODS[state.mood] || MOODS.graphite; }
+  function mc(hex) { var i = SW.indexOf(String(hex || '').toLowerCase()); return i >= 0 ? mood().sw[i] : hex; }   // a stored colour, shown in this mood
   // older versions stored emoji and bright colours: carry them over to the icon set and the muted palette
   var OLD_SW = ['#f97316', '#ef4444', '#f43f5e', '#ec4899', '#d946ef', '#8b5cf6', '#6366f1', '#3b82f6', '#0ea5e9', '#14b8a6', '#10b981', '#22c55e', '#84cc16', '#eab308', '#b45309', '#64748b'];
   var OLD_COL = { '#fb7185': '#b34d64', '#94a3b8': '#8f9499', '#f472b6': '#9c5a8a', '#9ca3af': '#8f9499' };
@@ -49,7 +61,7 @@
     buildCats();
   }
   function visible(k) { var c = catOf(k); if (c && !c.hide) return k; if (FALL[k]) return visible(FALL[k]); return c ? k : 'other'; }
-  function catColor(k) { return bk(k)[2] || '#8f9499'; }
+  function catColor(k) { return mc(bk(k)[2] || '#8f9499'); }
   var MAP = { 'Food & Dining': 'food', 'Groceries': 'groceries', 'Shopping': 'shopping', 'Transport': 'travel', 'Fuel': 'fuel', 'Travel': 'travel', 'Bills & Utilities': 'bills', 'Rent & Housing': 'rent',
     'EMI & Loans': 'emi', 'Insurance': 'bills', 'Education': 'education', 'Fees & Charges': 'bills', 'Health': 'health', 'Entertainment': 'fun', 'Family & Personal': 'people', 'Charity & Donations': 'charity', 'Transfers': 'people',
     'Cash withdrawal': 'cash', 'Investments': 'moved', 'Card bill payment': 'moved', 'Self transfer': 'moved', 'Business': 'other', 'Other': 'other' };
@@ -57,7 +69,7 @@
   var DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   var state = { v: 1, month: '', txns: [], rules: {}, deleted: {}, budget: 0, notify: false, lastScan: 0, wrap: null, onboarded: false, fixed: [], iou: [], accts: {},
-    cats: null, catsV: 0, archive: [], keepMonths: 24, autoCsv: true, theme: 'emerald', mode: 'system', motion: 'lively', nScan: 0, nseen: {}, gapOk: {} };
+    cats: null, catsV: 0, archive: [], keepMonths: 24, autoCsv: true, theme: 'emerald', mood: 'graphite', mode: 'system', motion: 'lively', nScan: 0, nseen: {}, gapOk: {} };
   var ui = { tab: 'today', perm: true, denied: false, q: '', fb: '', selBar: -1, layer: null, sheet: null, anim: true, viz: 'donut', fresh: {} };
 
   // ---------- helpers ----------
@@ -412,7 +424,7 @@
   function applyLook() {
     document.body.setAttribute('data-look', 'classic');
     var dark = isDark(); applyTheme();
-    try { A.setChrome(dark ? '#111213' : '#f3f3f2', dark); } catch (e) { }
+    try { A.setChrome(mood().bg[dark ? 1 : 0], dark); } catch (e) { }
   }
   function nav() { navClassic(); }
   function viewToday() { return viewTodayClassic(); }
@@ -464,7 +476,7 @@
     if (s.cats.length) {
       h += '<div class="card"><div class="row" style="margin-bottom:10px"><h2 class="grow" style="margin:0">Where it went</h2><button class="lnk" data-act="goCats">Categories</button></div>' + s.cats.map(function (k) {
         var cc = catOf(k[0]), cap = cc && cc.cap > 0 ? cc.cap : 0, ref = cap ? Math.max(cap, k[1]) : s.cats[0][1];
-        return '<div class="cat' + (ui.fb === k[0] ? ' on' : '') + '" data-act="fb" data-v="' + esc(k[0]) + '"><div class="l"><span>' + cdot(k[0]) + '<span class="ell">' + esc(bk(k[0])[1]) + '</span></span><span class="num"><b>' + inr(k[1]) + '</b> <span class="mute">' + (cap ? 'of ' + kfmt(cap) : Math.round(k[1] / s.spent * 100) + '%') + '</span></span></div><div class="trk"><i style="width:' + (k[1] / ref * 100).toFixed(1) + '%;background:' + (cap && k[1] > cap ? 'var(--red)' : ui.fb === k[0] ? 'var(--accent)' : 'var(--ink2)') + '"></i>' + (cap ? '<u style="left:' + (cap / ref * 100).toFixed(1) + '%"></u>' : '') + '</div></div>';
+        return '<div class="cat' + (ui.fb === k[0] ? ' on' : '') + '" data-act="fb" data-v="' + esc(k[0]) + '"><div class="l"><span>' + cdot(k[0]) + '<span class="ell">' + esc(bk(k[0])[1]) + '</span></span><span class="num"><b>' + inr(k[1]) + '</b> <span class="mute">' + (cap ? 'of ' + kfmt(cap) : Math.round(k[1] / s.spent * 100) + '%') + '</span></span></div><div class="trk"><i style="width:' + (k[1] / ref * 100).toFixed(1) + '%;background:' + (cap && k[1] > cap ? 'var(--red)' : catColor(k[0])) + '"></i>' + (cap ? '<u style="left:' + (cap / ref * 100).toFixed(1) + '%"></u>' : '') + '</div></div>';
       }).join('') + '</div>';
     }
     h += '<div class="row" style="margin-bottom:8px;gap:8px"><button class="btn" style="margin:0" data-act="wrap">' + mname(state.month) + ' so far</button><button class="btn" style="margin:0" data-act="export">' + I('download', 's16') + 'Export</button></div>';
@@ -542,6 +554,7 @@
   function applyTheme() {
     var s = document.body.style;
     document.documentElement.classList.toggle('dk', isDark());
+    Object.keys(MOODS).forEach(function (k) { document.documentElement.classList.toggle('m-' + k, k !== 'graphite' && mood() === MOODS[k]); });
     document.body.classList.remove('aurora');
     document.body.classList.toggle('calm', calm());
     ['--accent', '--accent-soft', '--g1', '--g2', '--x1', '--x2'].forEach(function (p) { s.removeProperty(p); });
@@ -549,7 +562,9 @@
   if (window.matchMedia) try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { applyLook(); render(); }); } catch (e) { }
   function themeSheet() {
     sheet('<div class="hd"><b>Appearance</b><button class="x" data-act="close" aria-label="Close">' + XI + '</button></div>' +
-      '<label class="f" style="margin-top:8px">Mode</label><div class="seg2">' + [['system', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(function (m) { return '<button data-act="setMode" data-v="' + m[0] + '" class="' + ((state.mode || 'system') === m[0] ? 'on' : '') + '">' + m[1] + '</button>'; }).join('') + '</div>' +
+      '<label class="f" style="margin-top:8px">Colour</label><div class="chips">' + Object.keys(MOODS).map(function (k) { var m = MOODS[k], on = mood() === m;
+        return '<button class="chip2' + (on ? ' on' : '') + '" data-act="setMood" data-v="' + k + '"><span class="pc" style="background:' + m.slate + '"><i style="background:' + m.acc + '"></i></span><span class="pr">' + [0, 9, 6, 2, 11].map(function (i) { return '<i style="background:' + m.sw[i] + '"></i>'; }).join('') + '</span><span class="pn">' + m.n + '</span></button>'; }).join('') + '</div>' +
+      '<label class="f">Mode</label><div class="seg2">' + [['system', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(function (m) { return '<button data-act="setMode" data-v="' + m[0] + '" class="' + ((state.mode || 'system') === m[0] ? 'on' : '') + '">' + m[1] + '</button>'; }).join('') + '</div>' +
       '<label class="f">Motion</label><div class="seg2">' + [['lively', 'Full'], ['calm', 'Reduced']].map(function (m) { return '<button data-act="setMotion" data-v="' + m[0] + '" class="' + ((state.motion || 'lively') === m[0] ? 'on' : '') + '">' + m[1] + '</button>'; }).join('') + '</div>' +
       '<p class="mute small" style="margin:8px 4px 0">Full lets figures count up and bars fill in. Reduced keeps everything still.</p>', 'theme');
   }
@@ -769,7 +784,7 @@
     var h = '<div class="lh"><b>Categories</b><button class="x" data-act="closeFull">' + XI + '</button></div><p class="lede">Add your own, rename, recolour, give one a monthly cap, reorder, or hide the ones you never use.</p>';
     h += '<button class="btn pri" data-act="catNew">' + I('plus', 's16') + 'Add a category</button><div class="card" style="padding:0 16px;margin-top:12px">' + state.cats.map(function (c, i) {
       var sp = by[c.k] || 0, cap = c.cap > 0;
-      return '<div class="tx catrow' + (c.hide ? ' off' : '') + '" data-act="catOpen" data-v="' + esc(c.k) + '"><div class="em">' + I(c.e) + '</div><div class="grow"><div class="who ell"><span class="dot" style="background:' + c.c + '"></span>' + esc(c.n) + (c.hide ? ' <span class="mute small">· hidden</span>' : '') + '</div>' +
+      return '<div class="tx catrow' + (c.hide ? ' off' : '') + '" data-act="catOpen" data-v="' + esc(c.k) + '"><div class="em">' + I(c.e) + '</div><div class="grow"><div class="who ell"><span class="dot" style="background:' + mc(c.c) + '"></span>' + esc(c.n) + (c.hide ? ' <span class="mute small">· hidden</span>' : '') + '</div>' +
         (cap ? '<span class="mini"><i style="width:' + Math.min(sp / c.cap * 100, 100).toFixed(0) + '%;background:' + (sp > c.cap ? 'var(--red)' : 'var(--ink2)') + '"></i></span><div class="meta">' + inr(sp) + ' of ' + inr(c.cap) + ' cap</div>' : '<div class="meta">' + (sp ? inr(sp) + ' this month' : 'Nothing this month') + '</div>') +
         '</div><div class="ord"><button data-act="catUp" data-v="' + esc(c.k) + '" aria-label="Move up"' + (i ? '' : ' disabled') + '>' + I('chevron-left', 's16 up') + '</button><button data-act="catDown" data-v="' + esc(c.k) + '" aria-label="Move down"' + (i < state.cats.length - 1 ? '' : ' disabled') + '>' + I('chevron-left', 's16 dn') + '</button></div></div>';
     }).join('') + '</div>';
@@ -779,10 +794,10 @@
     ui.cat = { c: c, isNew: isNew, e: c.e, col: c.c };
     var used = state.txns.filter(function (t) { return t.b === c.k; }).length;
     var h = '<div class="hd"><b>' + (isNew ? 'New category' : esc(c.n)) + '</b><button class="x" data-act="catClose">' + XI + '</button></div>' +
-      '<div class="catprev"><span id="cPrev" style="--cc:' + c.c + '">' + I(c.e) + '</span></div>' +
+      '<div class="catprev"><span id="cPrev" style="--cc:' + mc(c.c) + '">' + I(c.e) + '</span></div>' +
       '<label class="f">Name</label><input type="text" id="cName" maxlength="24" value="' + esc(c.n) + '" placeholder="e.g. Chai & snacks">' +
       '<label class="f">Icon</label><div class="emo" id="cEmo">' + CICONS.map(function (e) { return '<button data-act="cEmo" data-v="' + e + '" aria-label="' + e + '"' + (e === toIcon(c.e) ? ' class="on"' : '') + '>' + I(e) + '</button>'; }).join('') + '</div>' +
-      '<label class="f">Colour</label><div class="swatch" id="cCol">' + SW.map(function (x) { return '<button data-act="cCol" data-v="' + x + '" style="background:' + x + '"' + (x === c.c ? ' class="on"' : '') + ' aria-label="Colour"></button>'; }).join('') + '</div>' +
+      '<label class="f">Colour</label><div class="swatch" id="cCol">' + SW.map(function (x) { return '<button data-act="cCol" data-v="' + x + '" style="background:' + mc(x) + '"' + (x === c.c ? ' class="on"' : '') + ' aria-label="Colour"></button>'; }).join('') + '</div>' +
       '<label class="f">Monthly cap (optional)</label><input type="number" id="cCap" inputmode="numeric" placeholder="No cap" value="' + (c.cap || '') + '">' +
       '<p class="mute small" style="margin:8px 4px 0">A bar fills as you spend, and Slate flags it on Today when you pass 80%.</p>' +
       '<div style="margin-top:16px"><button class="btn pri" data-act="catSave">' + (isNew ? 'Add category' : 'Save') + '</button>' +
@@ -914,18 +929,18 @@
     return '<svg class="jar ' + (cls || '') + '" viewBox="0 0 110 150" aria-hidden="true"><defs><clipPath id="' + id + '"><path d="' + JAR + '"/></clipPath></defs>' +
       '<path class="jglass" d="' + JAR + '"/><rect class="lid" x="32" y="14" width="46" height="12" rx="4"/>' +
       '<g clip-path="url(#' + id + ')"><g class="lvl" data-y="' + y.toFixed(1) + '" style="transform:translateY(' + start.toFixed(1) + 'px)">' +
-      '<rect class="liq" x="0" y="0" width="110" height="160" style="fill:' + g.color + '"/><line class="men" x1="24" y1="1" x2="86" y2="1"/></g></g>' +
+      '<rect class="liq" x="0" y="0" width="110" height="160" style="fill:' + mc(g.color) + '"/><line class="men" x1="24" y1="1" x2="86" y2="1"/></g></g>' +
       '<svg class="jic" x="41" y="72" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' + window.ICONS[p >= 1 ? 'check' : toIcon(g.emoji)] + '</svg></svg>';
   }
   function goalCard(g) {
-    return '<button class="gcard' + (gPct(g) >= 1 ? ' done' : '') + '" data-act="goalOpen" data-v="' + g.id + '" style="--gc:' + g.color + '">' + jarSvg(g) +
+    return '<button class="gcard' + (gPct(g) >= 1 ? ' done' : '') + '" data-act="goalOpen" data-v="' + g.id + '" style="--gc:' + mc(g.color) + '">' + jarSvg(g) +
       '<b class="ell">' + esc(g.name) + '</b><span class="num">' + inr(g.saved) + ' <i>of ' + kfmt(g.target) + '</i></span><span class="gbar"><i style="width:' + (gPct(g) * 100).toFixed(1) + '%"></i></span><span class="gplan">' + gPlan(g) + '</span></button>';
   }
   function stashOffer(c) {      // after 6 pm, offer today's unspent share to a goal
     var open = goals().filter(function (g) { return gPct(g) < 1; });
     if (!open.length || !(state.budget > 0) || !(c.leftToday >= 50) || new Date().getHours() < 18 || state.stashDay === iso(Date.now())) return '';
     var g = open[0], amt = Math.floor(c.leftToday / 10) * 10;
-    return '<div class="stash" style="--gc:' + g.color + '">' + I(g.emoji) + '<span class="grow"><b>' + inr(amt) + ' of today is still unspent</b><span class="mute small">Stash it in ' + esc(g.name) + ' and it is ' + Math.min(Math.round(amt / Math.max(g.target, 1) * 1000) / 10, 100) + '% closer</span></span><button class="chip" data-act="stash" data-v="' + g.id + '|' + amt + '">Stash</button><button class="x" data-act="stashNo" aria-label="Not today">' + XI + '</button></div>';
+    return '<div class="stash" style="--gc:' + mc(g.color) + '">' + I(g.emoji) + '<span class="grow"><b>' + inr(amt) + ' of today is still unspent</b><span class="mute small">Stash it in ' + esc(g.name) + ' and it is ' + Math.min(Math.round(amt / Math.max(g.target, 1) * 1000) / 10, 100) + '% closer</span></span><button class="chip" data-act="stash" data-v="' + g.id + '|' + amt + '">Stash</button><button class="x" data-act="stashNo" aria-label="Not today">' + XI + '</button></div>';
   }
   function goalsStrip(c) {
     var gs = goals();
@@ -952,7 +967,7 @@
   function goalSheet(g) {
     ui.goal = g; var left = gLeft(g), r = gRate(g), wish = g.kind === 'wish';
     var h = '<div class="hd"><b class="ell">' + I(g.emoji) + esc(g.name) + '</b><button class="x" data-act="close">' + XI + '</button></div>';
-    h += '<div class="gdet" style="--gc:' + g.color + '"><div class="jarwrap" id="jarwrap">' + jarSvg(g, 'big') + '</div><div class="grow"><span class="mute small">' + (wish ? 'Saved for it' : 'Saved') + '</span>' +
+    h += '<div class="gdet" style="--gc:' + mc(g.color) + '"><div class="jarwrap" id="jarwrap">' + jarSvg(g, 'big') + '</div><div class="grow"><span class="mute small">' + (wish ? 'Saved for it' : 'Saved') + '</span>' +
       '<b class="num gbig" id="gSaved">' + inr(g.saved) + '</b><span class="mute small">of ' + inr(g.target) + '</span><span class="gbar big"><i id="gBar" style="width:' + (gPct(g) * 100).toFixed(1) + '%"></i></span>' +
       '<b class="num gpct" id="gPct">' + Math.round(gPct(g) * 100) + '%</b><span class="gplan" id="gPlan">' + gPlan(g) + '</span></div></div>';
     if (left > 0) {
@@ -972,13 +987,13 @@
     ui.gEdit = { g: g, isNew: isNew, emoji: g.emoji, color: g.color, kind: g.kind || 'goal' };
     var h = '<div class="hd"><b>' + (isNew ? 'New goal or wish' : 'Edit goal') + '</b><button class="x" data-act="close">' + XI + '</button></div>' +
       '<div class="seg2" id="gKind">' + [['goal', 'Savings goal'], ['wish', 'Wishlist item']].map(function (k) { return '<button data-act="gKind" data-v="' + k[0] + '" class="' + (ui.gEdit.kind === k[0] ? 'on' : '') + '">' + k[1] + '</button>'; }).join('') + '</div>' +
-      '<div class="catprev"><span id="gPrev" style="--cc:' + g.color + '">' + I(g.emoji) + '</span></div>' +
+      '<div class="catprev"><span id="gPrev" style="--cc:' + mc(g.color) + '">' + I(g.emoji) + '</span></div>' +
       '<label class="f">What is it?</label><input type="text" id="gName" maxlength="30" value="' + esc(g.name) + '" placeholder="e.g. Royal Enfield, Umrah, new phone">' +
       '<label class="f">How much does it cost?</label><input type="number" id="gTarget" inputmode="numeric" value="' + (g.target || '') + '" placeholder="₹">' +
       (isNew ? '<label class="f">Already saved (optional)</label><input type="number" id="gStart" inputmode="numeric" placeholder="₹0">' : '') +
       '<label class="f">By when? (optional)</label><input type="month" id="gDue" value="' + (g.due || '') + '">' +
       '<label class="f">Icon</label><div class="emo" id="gEmo">' + GEMO.map(function (e) { return '<button data-act="gEmo" data-v="' + e + '" aria-label="' + e + '"' + (e === toIcon(g.emoji) ? ' class="on"' : '') + '>' + I(e) + '</button>'; }).join('') + '</div>' +
-      '<label class="f">Colour</label><div class="swatch" id="gCol">' + SW.map(function (x) { return '<button data-act="gCol" data-v="' + x + '" style="background:' + x + '"' + (x === g.color ? ' class="on"' : '') + ' aria-label="Colour"></button>'; }).join('') + '</div>' +
+      '<label class="f">Colour</label><div class="swatch" id="gCol">' + SW.map(function (x) { return '<button data-act="gCol" data-v="' + x + '" style="background:' + mc(x) + '"' + (x === g.color ? ' class="on"' : '') + ' aria-label="Colour"></button>'; }).join('') + '</div>' +
       '<div style="margin-top:16px"><button class="btn pri" data-act="goalSave">' + (isNew ? 'Start saving' : 'Save') + '</button>' + (isNew ? '' : '<button class="btn danger" data-act="goalDel">Delete this goal</button>') + '</div>';
     sheet(h, 'goalEdit');
   }
@@ -1057,7 +1072,7 @@
   }
   function wrapImage(w) {          // the month on a slate: graphite, ruled lines, chalk figures
     var c = document.createElement('canvas'); c.width = 1080; c.height = 1350; var g = c.getContext('2d'), F = "'Plex', system-ui, sans-serif", M = "'Plex Mono', monospace";
-    g.fillStyle = '#1f2426'; g.fillRect(0, 0, 1080, 1350);
+    var SLB = mood().slate; g.fillStyle = SLB; g.fillRect(0, 0, 1080, 1350);
     g.fillStyle = 'rgba(241,239,232,.05)'; for (var y = 96; y < 1350; y += 96) g.fillRect(0, y, 1080, 2);
     g.fillStyle = '#f1efe8'; g.textBaseline = 'top';
     g.globalAlpha = .64; g.font = '400 40px ' + F; g.fillText(mname(w.month) + (w.live ? ' so far' : ', wrapped'), 90, 110);
@@ -1066,7 +1081,7 @@
     g.font = '400 46px ' + F; g.globalAlpha = .72; g.fillText(saved == null ? w.n + ' spends across ' + w.days + ' days' : saved >= 0 ? 'Stayed ' + inr(saved) + ' under my limit' : inr(-saved) + ' over my limit', 90, 370);
     var cells = []; if (w.top) cells.push(['Most went on', bk(w.top)[1]]); if (w.big) cells.push(['Biggest spend', inr(w.big.amt)]); cells.push(['Per day', inr(w.avg)]); cells.push(['No-spend days', String(w.zero)]);
     if (w.budget > 0) cells.push(['Best streak', w.best + ' days']); cells.push(['Spends', String(w.n)]);
-    g.globalAlpha = .16; g.fillStyle = '#f1efe8'; rr(g, 90, 520, 900, 640, 32); g.fill(); g.fillStyle = '#1f2426'; g.globalAlpha = 1; rr(g, 92, 522, 896, 636, 30); g.fill();
+    g.globalAlpha = .16; g.fillStyle = '#f1efe8'; rr(g, 90, 520, 900, 640, 32); g.fill(); g.fillStyle = SLB; g.globalAlpha = 1; rr(g, 92, 522, 896, 636, 30); g.fill();
     g.fillStyle = 'rgba(241,239,232,.16)'; g.fillRect(540, 522, 2, 636); g.fillRect(92, 734, 896, 2); g.fillRect(92, 946, 896, 2);
     g.fillStyle = '#f1efe8';
     cells.slice(0, 6).forEach(function (cl, i) {
@@ -1074,7 +1089,7 @@
       g.globalAlpha = .64; g.font = '400 32px ' + F; g.fillText(cl[0], x, y);
       g.globalAlpha = 1; g.font = '500 54px ' + F; g.fillText(cl[1], x, y + 56, 380);
     });
-    g.fillStyle = '#dfac4e'; g.fillRect(90, 1232, 48, 4);
+    g.fillStyle = mood().acc; g.fillRect(90, 1232, 48, 4);
     g.fillStyle = '#f1efe8'; g.globalAlpha = .64; g.font = '400 30px ' + M; g.fillText('Slate · tracked privately on my phone', 160, 1216);
     return c.toDataURL('image/png').split(',')[1];
   }
@@ -1214,6 +1229,7 @@
     sortB: function (k) { var t = find(ui.sorting); if (!t || ui.flying) return; t.b = k; t.edited = true; learn(t); save(); hap(0);
       var sc = document.querySelector('.sortcard'); if (sc && !calm()) { ui.flying = true; sc.style.setProperty('--fc', catColor(k)); sc.classList.add('fly'); setTimeout(function () { ui.flying = false; sortNext(); }, 260); } else sortNext(); },
     sortSkip: function () { ui.skipped[ui.sorting] = 1; sortNext(); },
+    setMood: function (k) { state.mood = MOODS[k] ? k : 'graphite'; save(); applyLook(); themeSheet(); renderA(); hap(0); },
     setMode: function (k) { state.mode = k; save(); applyLook(); themeSheet(); renderA(); },
     setMotion: function (k) { state.motion = k; save(); applyLook(); themeSheet(); renderA(); },
     dkTheme: function () { ui.dock = false; nav(); themeSheet(); },
@@ -1226,7 +1242,7 @@
     goalEdit: function () { goalEditSheet(ui.goal, false); },
     gKind: function (k) { ui.gEdit.kind = k; var b = document.querySelectorAll('#gKind button'); for (var i = 0; i < b.length; i++) b[i].className = b[i].getAttribute('data-v') === k ? 'on' : ''; if (k === 'wish' && ui.gEdit.emoji === 'target') ACT.gEmo('shopping-bag'); },
     gEmo: function (e) { ui.gEdit.emoji = e; document.getElementById('gPrev').innerHTML = I(e); var b = document.querySelectorAll('#gEmo button'); for (var i = 0; i < b.length; i++) b[i].className = b[i].getAttribute('data-v') === e ? 'on' : ''; hap(0); },
-    gCol: function (x) { ui.gEdit.color = x; document.getElementById('gPrev').style.setProperty('--cc', x); var b = document.querySelectorAll('#gCol button'); for (var i = 0; i < b.length; i++) b[i].className = b[i].getAttribute('data-v') === x ? 'on' : ''; hap(0); },
+    gCol: function (x) { ui.gEdit.color = x; document.getElementById('gPrev').style.setProperty('--cc', mc(x)); var b = document.querySelectorAll('#gCol button'); for (var i = 0; i < b.length; i++) b[i].className = b[i].getAttribute('data-v') === x ? 'on' : ''; hap(0); },
     goalSave: function () {
       var e = ui.gEdit, g = e.g, nm = clean(val('gName')).slice(0, 30), t = parseFloat(val('gTarget')), st = parseFloat(val('gStart')) || 0;
       if (!nm) { toast('Give it a name'); return; } if (!(t > 0)) { toast('How much does it cost?'); return; }
@@ -1259,7 +1275,7 @@
       setTimeout(function () { var e = document.getElementById('cName'); if (e) e.focus(); }, 250);
     },
     cEmo: function (e) { ui.cat.e = e; document.getElementById('cPrev').innerHTML = I(e); var b = document.querySelectorAll('#cEmo button'); for (var i = 0; i < b.length; i++) b[i].className = b[i].getAttribute('data-v') === e ? 'on' : ''; hap(0); },
-    cCol: function (x) { ui.cat.col = x; document.getElementById('cPrev').style.setProperty('--cc', x); var b = document.querySelectorAll('#cCol button'); for (var i = 0; i < b.length; i++) b[i].className = b[i].getAttribute('data-v') === x ? 'on' : ''; hap(0); },
+    cCol: function (x) { ui.cat.col = x; document.getElementById('cPrev').style.setProperty('--cc', mc(x)); var b = document.querySelectorAll('#cCol button'); for (var i = 0; i < b.length; i++) b[i].className = b[i].getAttribute('data-v') === x ? 'on' : ''; hap(0); },
     catClose: function () { closeSheet(); ACT.catBack(null); },
     catBack: function (nk) {
       var r = ui.catRet; ui.catRet = '';
